@@ -1,0 +1,11 @@
+﻿# Secrets - never commit (X-02)
+*.key
+*.pem
+!*ca.crt
+.vault_pass*
+*.google_authenticator
+secrets/
+*.gpg-private*
+
+# Raw installer output with password hashes - sanitize before committing (M1-17)
+*.raw.cfg
