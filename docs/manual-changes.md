@@ -30,6 +30,12 @@ Format: date | milestone | change (command/file) | requirement | verification
 | 2026-12-07 | M1 | `/etc/fstab` swap line: `defaults,sw,x-systemd.device-timeout=0` (backup `/etc/fstab.pre-swap`) — cosmetic, matches convention | Lynis FILE-6336 | `findmnt --verify` clean; `swapoff` + `swapon -a` → `/dev/dm-2 partition 2G` active |
 | 2026-12-07 | M1 | `dnf install openscap-scanner scap-security-guide` (AppStream); CIS L1 Server baseline scan, results + HTML report in `~` | M1-16 | 178 pass / 100 fail / 17 n/a → 64.0 % |
 | 2026-12-07 | M1 | Workstation: Git repo created at `D:\Linux Hardening` (structure per 14.1, `.gitignore` for secrets); baseline reports copied with `scp` to `reports/baseline/` | X-01, X-02, M1-16 | `git status`; files present |
+| 2026-12-08 | M2 | Removed unredacted audit reports from admin1's home (`rm ~/oscap-baseline-* ~/lynis-baseline.txt`); rotation of admin1, root and GRUB passwords after hash exposure (to confirm) | X-02 | see `docs/exceptions.md` incident |
+| 2026-12-08 | M2 | `groupadd sshusers`; `groupadd developers`; `usermod -aG sshusers admin1` | M2-01 | `getent group`, `id admin1` |
+| 2026-12-08 | M2 | `useradd -m -c "Developer One" -G developers,sshusers dev1`; `passwd dev1` | M2-01 | `id dev1` (no wheel) |
+| 2026-12-08 | M2 | `useradd -r -s /sbin/nologin -M -d /srv/app -c "Application service account" app`; same for `backup` (`-d /srv/backup`); no passwords (locked) | M2-01 | `getent passwd`, `passwd -S` = LK, `su - app` → not available |
+| 2026-12-08 | M2 | `/etc/sudoers.d/00-defaults` (0440 root:root): `use_pty`, `logfile="/var/log/sudo.log"`, `timestamp_timeout=5` — built in /tmp, `visudo -cf`, `install`, `restorecon` | M2-04 | `visudo -c` OK; `sudo -l -U admin1` shows the 3 defaults; entries in `/var/log/sudo.log` |
+| 2026-12-08 | M2 | `/etc/sudoers.d/10-developers` (0440 root:root): `Cmnd_Alias APP_OPS` (restart / `--no-pager status` / `journalctl --no-pager -u` app.service), `%developers ALL=(root) NOEXEC: APP_OPS` | M2-05 | `sudo -l -U dev1`; as dev1: stop sshd, pager-form journalctl, `sudo -i` → "command not allowed" in sudo.log |
 
 ## To port to Ansible / Kickstart (M8)
 - Kickstart: `part`/`logvol` lines with `--fsoptions` for every mount option above (swap: `defaults,sw`); `--encrypted --luks-version=luks2` on the PV.
@@ -42,4 +48,6 @@ Format: date | milestone | change (command/file) | requirement | verification
 - Ansible `base` role: install `dnf-automatic`, set `upgrade_type`/`apply_updates` with `ini_file`, enable `dnf-automatic.timer`.
 - Ansible `base` role: `ansible.builtin.systemd` — mask `bluetooth`; disable `nis-domainname`, `nvmefc-boot-connections`, `systemd-boot-update`.
 - Ansible `base` role: `/etc/hosts` entry for the host FQDN (`ansible.builtin.lineinfile`).
+- Ansible `users` role: groups `sshusers`, `developers`; `admin1` (wheel, sshusers), `dev1` (developers, sshusers) with vaulted password hashes; system users `app`, `backup` (`system: true`, `shell: /sbin/nologin`, `create_home: false`).
+- Ansible `users` role: deploy `/etc/sudoers.d/00-defaults` and `10-developers` with `ansible.builtin.copy` + `validate: /usr/sbin/visudo -cf %s`, mode 0440.
 - Audit tools (lynis, openscap-scanner, scap-security-guide): installed by the `base` role so final reports can be produced on the rebuilt server (M8-13, M8-14).

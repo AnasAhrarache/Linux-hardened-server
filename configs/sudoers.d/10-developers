@@ -1,0 +1,5 @@
+# M2-05: developers may only restart, check and read logs of app.service, as root, without a pager
+Cmnd_Alias APP_OPS = /usr/bin/systemctl restart app.service, \
+                     /usr/bin/systemctl --no-pager status app.service, \
+                     /usr/bin/journalctl --no-pager -u app.service
+%developers ALL=(root) NOEXEC: APP_OPS
